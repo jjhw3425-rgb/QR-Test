@@ -55,6 +55,7 @@ html,body{width:100%;height:100%;background:#111;font-family:-apple-system,Blink
   <div class="milestone-msg" id="msg">목표: <span id="goal-txt">100</span>명</div>
 </div>
 
+<div id="play-btn" onclick="openVideo()" style="display:none;position:fixed;bottom:40px;left:50%;transform:translateX(-50%);z-index:50;background:#97C459;color:#1a2a1a;border:none;border-radius:50px;padding:20px 48px;font-size:22px;font-weight:600;cursor:pointer;letter-spacing:0.05em;">▶ 영상 재생</div>
 <!-- 영상 오버레이 -->
 <div class="video-overlay" id="video-overlay">
   <iframe id="yt-player"
@@ -126,7 +127,7 @@ function update(count, goal) {
   if(count >= goal && !goalReached) {
     goalReached = true;
     document.getElementById('gauge').style.background = '#97C459';
-    setTimeout(() => { openVideo(); }, 1000);
+    document.getElementById("play-btn").style.display = "flex";
   }
 
   if(count < goal) {
