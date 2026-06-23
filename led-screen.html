@@ -7,7 +7,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 html,body{width:100%;height:100%;background:#111;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#fff;overflow:hidden;}
-.screen{width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:40px;}
+.screen{width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:40px;transition:background 0.8s;}
 .brand{font-size:14px;font-weight:500;letter-spacing:0.2em;color:#444;text-transform:uppercase;}
 .title{font-size:clamp(28px,4vw,52px);font-weight:500;color:#fff;text-align:center;line-height:1.2;}
 .count-wrap{display:flex;align-items:baseline;gap:12px;}
@@ -23,11 +23,17 @@ html,body{width:100%;height:100%;background:#111;font-family:-apple-system,Blink
 .ms-dot.done{background:#fff;}
 .milestone-msg{font-size:clamp(14px,2vw,22px);color:#555;height:28px;transition:all 0.3s;}
 .milestone-msg.active{color:#fff;}
-.goal-done{display:none;font-size:clamp(24px,4vw,48px);font-weight:500;color:#97C459;text-align:center;}
+
+/* 영상 오버레이 */
+.video-overlay{display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000;z-index:100;flex-direction:column;align-items:center;justify-content:center;}
+.video-overlay.show{display:flex;}
+.video-overlay iframe{width:90vw;height:50.625vw;max-height:90vh;max-width:160vh;border:none;}
+.skip-btn{margin-top:24px;padding:12px 32px;border-radius:30px;background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);font-size:14px;cursor:pointer;letter-spacing:0.05em;}
+.skip-btn:hover{background:rgba(255,255,255,0.25);}
 </style>
 </head>
 <body>
-<div class="screen">
+<div class="screen" id="main-screen">
   <div class="brand">THEZOOMWORKS EVENT</div>
   <div class="title">QR 스캔하고 참여하세요</div>
   <div class="count-wrap">
@@ -47,7 +53,16 @@ html,body{width:100%;height:100%;background:#111;font-family:-apple-system,Blink
     <div class="ms-dot" id="ms3"></div>
   </div>
   <div class="milestone-msg" id="msg">목표: <span id="goal-txt">100</span>명</div>
-  <div class="goal-done" id="goal-done">목표 달성! 🎉</div>
+</div>
+
+<!-- 영상 오버레이 -->
+<div class="video-overlay" id="video-overlay">
+  <iframe id="yt-player"
+    src=""
+    allow="autoplay; encrypted-media"
+    allowfullscreen>
+  </iframe>
+  <button class="skip-btn" onclick="closeVideo()">✕ 닫기</button>
 </div>
 
 <script type="module">
@@ -69,27 +84,55 @@ const db = getDatabase(app);
 
 const MILESTONES = [25,50,75,100];
 const MSGS = ['25% 달성!','절반 왔어요!','거의 다 왔어요!','목표 달성!'];
+const YT_VIDEO_ID = 'xWfSvnG0VOE';
+
+let goalReached = false;
+
+function openVideo() {
+  const overlay = document.getElementById('video-overlay');
+  const player = document.getElementById('yt-player');
+  player.src = `https://www.youtube.com/embed/${YT_VIDEO_ID}?autoplay=1&controls=0&modestbranding=1`;
+  overlay.classList.add('show');
+}
+
+window.closeVideo = function() {
+  const overlay = document.getElementById('video-overlay');
+  const player = document.getElementById('yt-player');
+  overlay.classList.remove('show');
+  player.src = '';
+};
 
 function update(count, goal) {
   const pct = Math.min(count/goal*100, 100);
   document.getElementById('count').textContent = count;
   document.getElementById('gauge').style.width = pct+'%';
   document.getElementById('goal-txt').textContent = goal;
+
   ['l25','l50','l75','l100'].forEach((id,i) => {
     const v = Math.round(goal*[0.25,0.5,0.75,1][i]);
     document.getElementById(id).textContent = i===3 ? v+'명' : v;
   });
+
   MILESTONES.forEach((m,i) => {
     document.getElementById('ms'+i).classList.toggle('done', count >= Math.round(goal*m/100));
   });
+
   let msg = '목표: '+goal+'명'; let active=false;
   MILESTONES.forEach((m,i) => { if(count>=Math.round(goal*m/100)){msg=MSGS[i];active=true;} });
   const el = document.getElementById('msg');
-  el.textContent = msg; el.classList.toggle('active',active);
-  const done = count >= goal;
-  document.getElementById('goal-done').style.display = done ? 'block' : 'none';
-  document.body.style.background = done ? '#0a1a0a' : '#111';
-  document.getElementById('gauge').style.background = done ? '#97C459' : '#fff';
+  el.textContent = msg;
+  el.classList.toggle('active', active);
+
+  if(count >= goal && !goalReached) {
+    goalReached = true;
+    document.getElementById('gauge').style.background = '#97C459';
+    setTimeout(() => { openVideo(); }, 1000);
+  }
+
+  if(count < goal) {
+    goalReached = false;
+    document.getElementById('gauge').style.background = '#fff';
+  }
 }
 
 onValue(ref(db,'event'), snap => {
