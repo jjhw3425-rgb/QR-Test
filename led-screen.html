@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LED 화면 — THEZOOMWORKS</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;background:#111;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#fff;overflow:hidden;}
+.screen{width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:40px;}
+.brand{font-size:14px;font-weight:500;letter-spacing:0.2em;color:#444;text-transform:uppercase;}
+.title{font-size:clamp(28px,4vw,52px);font-weight:500;color:#fff;text-align:center;line-height:1.2;}
+.count-wrap{display:flex;align-items:baseline;gap:12px;}
+.count{font-size:clamp(72px,12vw,140px);font-weight:500;color:#fff;line-height:1;transition:all 0.3s;}
+.count-label{font-size:clamp(18px,2.5vw,32px);color:#555;}
+.gauge-wrap{width:min(600px,80vw);}
+.gauge-track{height:24px;background:#222;border-radius:24px;overflow:hidden;}
+.gauge-fill{height:100%;background:#fff;border-radius:24px;transition:width 0.8s cubic-bezier(.4,0,.2,1);width:0%;}
+.gauge-labels{display:flex;justify-content:space-between;margin-top:10px;}
+.gauge-labels span{font-size:13px;color:#444;}
+.milestones{display:flex;gap:10px;margin-top:8px;}
+.ms-dot{width:10px;height:10px;border-radius:50%;background:#222;transition:background 0.4s;}
+.ms-dot.done{background:#fff;}
+.milestone-msg{font-size:clamp(14px,2vw,22px);color:#555;height:28px;transition:all 0.3s;}
+.milestone-msg.active{color:#fff;}
+.goal-done{display:none;font-size:clamp(24px,4vw,48px);font-weight:500;color:#97C459;text-align:center;}
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="brand">THEZOOMWORKS EVENT</div>
+  <div class="title">QR 스캔하고 참여하세요</div>
+  <div class="count-wrap">
+    <div class="count" id="count">0</div>
+    <div class="count-label">명 참여중</div>
+  </div>
+  <div class="gauge-wrap">
+    <div class="gauge-track"><div class="gauge-fill" id="gauge"></div></div>
+    <div class="gauge-labels">
+      <span>0</span><span id="l25">25</span><span id="l50">50</span><span id="l75">75</span><span id="l100">100명</span>
+    </div>
+  </div>
+  <div class="milestones">
+    <div class="ms-dot" id="ms0"></div>
+    <div class="ms-dot" id="ms1"></div>
+    <div class="ms-dot" id="ms2"></div>
+    <div class="ms-dot" id="ms3"></div>
+  </div>
+  <div class="milestone-msg" id="msg">목표: <span id="goal-txt">100</span>명</div>
+  <div class="goal-done" id="goal-done">목표 달성! 🎉</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBJtAKS_zN4H_LXfU2MaB-ramdjJWWH224",
+  authDomain: "qr-test-371b8.firebaseapp.com",
+  databaseURL: "https://qr-test-371b8-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "qr-test-371b8",
+  storageBucket: "qr-test-371b8.firebasestorage.app",
+  messagingSenderId: "527051166810",
+  appId: "1:527051166810:web:2810a2585fbdef3a17b463"
+};
+
+const app = initializeApp(FIREBASE_CONFIG);
+const db = getDatabase(app);
+
+const MILESTONES = [25,50,75,100];
+const MSGS = ['25% 달성!','절반 왔어요!','거의 다 왔어요!','목표 달성!'];
+
+function update(count, goal) {
+  const pct = Math.min(count/goal*100, 100);
+  document.getElementById('count').textContent = count;
+  document.getElementById('gauge').style.width = pct+'%';
+  document.getElementById('goal-txt').textContent = goal;
+  ['l25','l50','l75','l100'].forEach((id,i) => {
+    const v = Math.round(goal*[0.25,0.5,0.75,1][i]);
+    document.getElementById(id).textContent = i===3 ? v+'명' : v;
+  });
+  MILESTONES.forEach((m,i) => {
+    document.getElementById('ms'+i).classList.toggle('done', count >= Math.round(goal*m/100));
+  });
+  let msg = '목표: '+goal+'명'; let active=false;
+  MILESTONES.forEach((m,i) => { if(count>=Math.round(goal*m/100)){msg=MSGS[i];active=true;} });
+  const el = document.getElementById('msg');
+  el.textContent = msg; el.classList.toggle('active',active);
+  const done = count >= goal;
+  document.getElementById('goal-done').style.display = done ? 'block' : 'none';
+  document.body.style.background = done ? '#0a1a0a' : '#111';
+  document.getElementById('gauge').style.background = done ? '#97C459' : '#fff';
+}
+
+onValue(ref(db,'event'), snap => {
+  const d = snap.val() || {};
+  update(d.count||0, d.goal||100);
+});
+</script>
+</body>
+</html>
